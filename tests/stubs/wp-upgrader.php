@@ -170,6 +170,11 @@ if (!defined('LSM_TICKETING_ENABLED')) {
     define('LSM_TICKETING_ENABLED', false);
 }
 
+// Backup kill switch, false like the shipped default.
+if (!defined('LSM_BACKUP_ENABLED')) {
+    define('LSM_BACKUP_ENABLED', false);
+}
+
 class LSM_Test_Json {
     /** @var array list of [payload, status] passed to wp_send_json_error() */
     public static $errors = [];

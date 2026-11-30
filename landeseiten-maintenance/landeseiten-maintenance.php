@@ -33,6 +33,13 @@ if (!defined('LSM_TICKETING_ENABLED')) {
     define('LSM_TICKETING_ENABLED', false);
 }
 
+// Kill switch for creating and restoring backups through the plugin. Off until
+// backups are rebuilt: the old code could leave a database dump under uploads
+// and a half-done restore. Listing, downloading and deleting old ones still work.
+if (!defined('LSM_BACKUP_ENABLED')) {
+    define('LSM_BACKUP_ENABLED', false);
+}
+
 /**
  * Main plugin class.
  *
@@ -81,6 +88,7 @@ final class Landeseiten_Maintenance {
         require_once LSM_PLUGIN_DIR . 'includes/class-lsm-recovery.php';
         require_once LSM_PLUGIN_DIR . 'includes/class-lsm-actions.php';
         require_once LSM_PLUGIN_DIR . 'includes/class-lsm-api.php';
+        require_once LSM_PLUGIN_DIR . 'includes/class-lsm-rest-guard.php';
         require_once LSM_PLUGIN_DIR . 'includes/class-lsm-support.php';
         require_once LSM_PLUGIN_DIR . 'includes/class-lsm-ticket-types.php';
         require_once LSM_PLUGIN_DIR . 'includes/class-lsm-ticket-client.php';
@@ -136,10 +144,9 @@ final class Landeseiten_Maintenance {
 
         // REST API: Block user enumeration + ensure LSM endpoints always work
         add_filter('rest_authentication_errors', function($result) {
-            // If there's already an error, check if it's an LSM request before passing it through
+            // Another plugin blocked REST: let our own key-checked routes through, logged out.
             if (is_wp_error($result) || $result === false) {
-                $is_lsm_request = $this->is_lsm_rest_request();
-                return $is_lsm_request ? null : $result;
+                return LSM_Rest_Guard::filter_auth_errors($result);
             }
 
             // Block user enumeration via REST API when setting is enabled
@@ -237,21 +244,6 @@ final class Landeseiten_Maintenance {
         if (is_admin()) {
             new LSM_Admin();
         }
-    }
-
-    private function is_lsm_rest_request(): bool {
-        $checks = [
-            $_SERVER['REQUEST_URI'] ?? '',
-            $_GET['rest_route'] ?? '',
-            $_SERVER['PATH_INFO'] ?? '',
-            $_SERVER['REDIRECT_URL'] ?? '',
-        ];
-        foreach ($checks as $value) {
-            if (strpos(urldecode($value), '/lsm/v1') !== false) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
