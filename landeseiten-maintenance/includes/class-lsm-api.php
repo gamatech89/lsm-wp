@@ -1257,6 +1257,10 @@ class LSM_API {
      * @param WP_REST_Request $request Request.
      */
     public function create_backup($request) {
+        if (!LSM_BACKUP_ENABLED) {
+            return $this->backups_disabled();
+        }
+
         $options = [
             'includes_database' => $request->get_param('includes_database') ?? true,
             'includes_files'    => $request->get_param('includes_files') ?? true,
@@ -1269,6 +1273,17 @@ class LSM_API {
             'success' => $result['success'],
             'data'    => $result,
         ]);
+    }
+
+    /**
+     * Answer for create/restore while LSM_BACKUP_ENABLED is false.
+     */
+    private function backups_disabled() {
+        return new WP_Error(
+            'backups_disabled',
+            'Backups through the plugin are switched off until they are rebuilt.',
+            ['status' => 410]
+        );
     }
 
     /**
@@ -1315,6 +1330,10 @@ class LSM_API {
      * @param WP_REST_Request $request Request.
      */
     public function restore_backup($request) {
+        if (!LSM_BACKUP_ENABLED) {
+            return $this->backups_disabled();
+        }
+
         $filename = $request->get_param('backup_file');
         
         if (empty($filename)) {
@@ -2323,7 +2342,9 @@ PHP;
         if (function_exists('set_time_limit')) {
             @set_time_limit($time_limits[$scan_type]);
         }
-        @ini_set('memory_limit', '256M');
+        if (function_exists('ini_set')) {
+            @ini_set('memory_limit', '256M');
+        }
 
         $modules = ['__scan_id' => (int) ($request->get_param('scan_id') ?: 0)];
         $collector = new LSM_Scan_Collector();

@@ -587,8 +587,13 @@ class LSM_Actions {
     private static function run_plugin_updates() {
         // A client disconnect or gateway timeout must not kill the process while a
         // plugin folder is half-copied — that abort is exactly what corrupts a plugin.
-        ignore_user_abort(true);
-        @set_time_limit(0);
+        // Some hosts disable both functions; since PHP 8 calling a disabled one is fatal.
+        if (function_exists('ignore_user_abort')) {
+            ignore_user_abort(true);
+        }
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(0);
+        }
 
         // Refresh update cache before checking for available updates
         wp_update_plugins();
